@@ -1,17 +1,30 @@
-ROOT ?= /
-PREFIX ?= /usr
-PYTHON ?= python3
+all: info
 
-install:
-	# Cleanup temporary files
-	rm -f INSTALLED_FILES
+info:
+	@echo "Usage:"
+	@grep -hE '^[a-zA-Z0-9_.-]+:.*# ' $(MAKEFILE_LIST) | \
+		sort | \
+		awk 'BEGIN {FS = ":.*# "}; {printf "  make %-20s - %s\n", $$1, $$2}'
+	@echo
 
-	# Install with setuptools
-	${PYTHON} ./setup.py install -O1 --prefix="${PREFIX}" --root="${ROOT}" --record=INSTALLED_FILES
+build-rpm: # Build RPM package
+	# Install required scripts
+	sudo dnf install -y gitlab-ci-pipeline
+	sudo dnf install -y dnf-plugins-core
+
+	# Create archive
+	create-archive.sh
+	preprocess-spec-m4-macros.sh include/rhel9
+
+	# Install build requirements
+	sudo dnf builddep -y rpmbuild/SPECS/python-dpres-sip-compiler.spec
+
+	# Build package
+	build-rpm.sh
+
+clean-rpm: # Clean RPM build artifacts
+	rm -rf rpmbuild/
 
 clean: clean-rpm
 	find . -iname '*.pyc' -type f -delete
 	find . -iname '__pycache__' -exec rm -rf '{}' \; | true
-
-clean-rpm:
-	rm -rf rpmbuild

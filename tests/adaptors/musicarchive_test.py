@@ -272,6 +272,109 @@ def test_add_detail_info():
     assert event.event_outcome_detail == "Given detail.\n\n%s" % detail
 
 
+def _file_pair_event_dict(event_type, pair_id, role, filename):
+    """Return a minimal CSV row dict for a file pair event."""
+    return {
+        "event-id": "event-id-123",
+        "event": event_type,
+        "event-aika-alku": "2022-02-01 14:00:00",
+        "event-aika-loppu": "null",
+        "event-selite": "Given detail.",
+        "event-tulos": "success",
+        "tiiviste": None,
+        "tiiviste-tyyppi": None,
+        "tiiviste-aika": None,
+        "pon-korvattu-nimi": None,
+        "objekti-nimi": filename,
+        "sip-tunniste": "sip-123",
+        "poo-sip-obj-y-nro": pair_id,
+        "poo-sip-obj-x-rooli-selite": role,
+    }
+
+
+@pytest.mark.parametrize(
+    ("event_type", "base_detail"),
+    [
+        (constants.EVENT_NORMALIZATION,
+         "File format has been normalized. Outcome object has been "
+         "created as a result."),
+        (constants.EVENT_MIGRATION,
+         "File format has been migrated. Outcome object has been "
+         "created as a result."),
+        (constants.EVENT_CONVERSION,
+         "File format has been converted. Outcome object has been "
+         "created as a result."),
+    ]
+)
+def test_file_pair_outcome_detail(event_type, base_detail):
+    """Test that file pair information of all rows linked to the event is
+    appended to the outcome detail, ordered and without duplicates.
+    """
+    rows = [
+        _file_pair_event_dict(event_type, "2", "source", "file002.musicxml"),
+        _file_pair_event_dict(event_type, "1", "source", "file001.musicxml"),
+        _file_pair_event_dict(event_type, "1", "outcome", "file001.xml"),
+        _file_pair_event_dict(event_type, "2", "outcome", "file002.xml"),
+        _file_pair_event_dict(event_type, "1", "outcome", "file001.xml"),
+    ]
+    event = PremisEventMusicArchive(rows[0])
+    for row in rows:
+        event.add_detail_info(row)
+
+    assert event.event_outcome_detail == (
+        f"Given detail.\n\n{base_detail}\n\n"
+        "File pair ID: 1, role: outcome, filename: file001.xml\n"
+        "File pair ID: 1, role: source, filename: file001.musicxml\n"
+        "File pair ID: 2, role: outcome, filename: file002.xml\n"
+        "File pair ID: 2, role: source, filename: file002.musicxml"
+    )
+
+
+def test_file_pair_outcome_detail_missing_column():
+    """Test that missing file pair columns are skipped without crashing."""
+    row = _file_pair_event_dict(
+        constants.EVENT_MIGRATION, "1", "outcome", "file001.xml")
+    del row["poo-sip-obj-y-nro"]
+    event = PremisEventMusicArchive(row)
+    event.add_detail_info(row)
+    row = _file_pair_event_dict(
+        constants.EVENT_MIGRATION, "1", "source", "file001.musicxml")
+    del row["poo-sip-obj-y-nro"]
+    del row["poo-sip-obj-x-rooli-selite"]
+    event.add_detail_info(row)
+
+    assert event.event_outcome_detail.endswith(
+        "created as a result.\n\n"
+        "Filename: file001.musicxml\n"
+        "Role: outcome, filename: file001.xml"
+    )
+
+
+def test_file_pair_outcome_detail_other_events():
+    """Test that file pair information is not added to other events."""
+    row = _file_pair_event_dict(
+        constants.EVENT_MODIFICATION, "1", "outcome", "file001.xml")
+    event = PremisEventMusicArchive(row)
+    event.add_detail_info(row)
+    assert event.event_outcome_detail == \
+        "Given detail.\n\nObject has been modified."
+
+
+def test_file_pair_outcome_detail_from_csv():
+    """Test that file pair information is read from the CSV file."""
+    sip_meta = SipMetadataMusicArchive()
+    config = Config(conf_file="tests/data/musicarchive/config.conf")
+    sip_meta.populate("tests/data/musicarchive/conversion_dv_test_case",
+                      config)
+    assert sip_meta.premis_events["11"].event_outcome_detail.endswith(
+        "created as a result.\n\n"
+        "File pair ID: 1, role: outcome, "
+        "filename: h265_derivative_version.mp4\n"
+        "File pair ID: 1, role: source, "
+        "filename: dv_with_concealing_bitstream_errors.dv"
+    )
+
+
 def test_agent_properties():
     """Test that agent properties result values from given dict.
     """

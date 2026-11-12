@@ -9,6 +9,12 @@ and this project adheres to `Semantic Versioning <https://semver.org/spec/v2.0.0
 2.3.3 - Unreleased
 ------------------
 
+Added
+^^^^^
+
+- Add file pair information to the outcome detail of normalization,
+  migration and conversion events in Music Archive adaptor.
+
 Changed
 ^^^^^^^
 

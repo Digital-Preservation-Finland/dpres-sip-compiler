@@ -416,6 +416,11 @@ class PremisEventMusicArchive(PremisEvent):
                    "pon-korvattu-nimi", "objekti-nimi", "sip-tunniste",
                    "event-selite"]
 
+    FILE_PAIR_EVENT_TYPES = [EVENT_NORMALIZATION, EVENT_MIGRATION,
+                             EVENT_CONVERSION]
+    FILE_PAIR_KEYS = ["poo-sip-obj-y-nro", "poo-sip-obj-x-rooli-selite",
+                      "objekti-nimi"]
+
     time_parse_format = "%Y-%m-%d %H:%M:%S"
     time_output_format = "%Y-%m-%dT%H:%M:%S"
 
@@ -425,6 +430,7 @@ class PremisEventMusicArchive(PremisEvent):
         :param csv_row: One row from a CSV file.
         """
         self._detail_info = []
+        self._file_pairs = []
 
         start_time = datetime.datetime.strptime(
             csv_row["event-aika-alku"], self.time_parse_format
@@ -463,6 +469,39 @@ class PremisEventMusicArchive(PremisEvent):
         detail = {key: csv_row[key] for key in self.DETAIL_KEYS}
         if detail not in self._detail_info:
             self._detail_info.append(detail)
+
+        if self.event_type in self.FILE_PAIR_EVENT_TYPES:
+            # Skip columns if they are missing
+            file_pair = {key: csv_row.get(key) or "null"
+                         for key in self.FILE_PAIR_KEYS}
+            if file_pair not in self._file_pairs:
+                self._file_pairs.append(file_pair)
+
+    def _file_pair_details(self) -> str:
+        """Return event file pair information"""
+        def _sort_key(file_pair):
+            pair_id = file_pair["poo-sip-obj-y-nro"]
+            return (
+                int(pair_id) if pair_id.isdigit() else float("inf"),
+                file_pair["poo-sip-obj-x-rooli-selite"],
+                file_pair["objekti-nimi"],
+            )
+
+        lines = []
+        for file_pair in sorted(self._file_pairs, key=_sort_key):
+            info = []
+            if file_pair["poo-sip-obj-y-nro"].lower() != "null":
+                info.append(
+                    f"file pair ID: {file_pair['poo-sip-obj-y-nro']}")
+            if file_pair["poo-sip-obj-x-rooli-selite"].lower() != "null":
+                info.append(
+                    f"role: {file_pair['poo-sip-obj-x-rooli-selite']}")
+            if file_pair["objekti-nimi"].lower() != "null":
+                info.append(f"filename: {file_pair['objekti-nimi']}")
+            if info:
+                line = ", ".join(info)
+                lines.append(line[0].upper() + line[1:])
+        return "\n".join(lines)
 
     @property
     def event_detail(self) -> str:
@@ -507,7 +546,20 @@ class PremisEventMusicArchive(PremisEvent):
 
     @property
     def event_outcome_detail(self) -> str:
-        """Event outcome detail"""
+        """Event outcome detail.
+
+        For normalization, migration and conversion events, the file pair
+        information of the event is appended to the outcome detail.
+        """
+        out = self._base_event_outcome_detail()
+        if self.event_type in self.FILE_PAIR_EVENT_TYPES:
+            file_pair_details = self._file_pair_details()
+            if file_pair_details:
+                out = f"{out}\n\n{file_pair_details}"
+        return out
+
+    def _base_event_outcome_detail(self) -> str:
+        """Event outcome detail without file pair information"""
         out = ""
         if self._detail_info[0]["event-selite"].lower() != "null":
             out = "{}\n\n".format(self._detail_info[0]["event-selite"])

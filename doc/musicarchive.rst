@@ -25,6 +25,17 @@ CSV structure has been agreed in advance. These files are utilized in
 packaging, but these will not be included in the package as separate digital
 objects.
 
+For normalization, migration and conversion events, the file pair
+information of every CSV row linked to the event is appended to the
+``eventOutcomeDetail`` of the PREMIS event, one line per file, e.g.::
+
+    File pair ID: 1, role: outcome, filename: file001.xml
+    File pair ID: 1, role: source, filename: file001.musicxml
+
+The values are read from the CSV columns ``poo-sip-obj-y-nro``,
+``poo-sip-obj-x-rooli-selite`` and ``objekti-nimi``. Missing columns or
+``null`` values are skipped.
+
 Skipped Content
 ---------------
 

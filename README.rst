@@ -106,10 +106,6 @@ validation without any notice in the target files.
 Installation using Python Virtualenv for development purposes
 -------------------------------------------------------------
 
-Packages python3-devel, openssl-devel, swig and gcc are required in your system
-to install M2Crypto, which is used for signing the packages with digital
-signature.
-
 Create a virtual environment::
 
     python3 -m venv venv

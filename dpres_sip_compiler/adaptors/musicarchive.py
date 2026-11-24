@@ -406,8 +406,8 @@ class PremisObjectMusicArchive(PremisObject):
                 break
 
         if not found:
-            raise OSError("Digital object %s was not found!"
-                          "" % (self.original_name))
+            raise OSError(
+                f"Digital object {self.original_name} was not found!")
 
 
 class PremisEventMusicArchive(PremisEvent):
@@ -560,9 +560,10 @@ class PremisEventMusicArchive(PremisEvent):
 
     def _base_event_outcome_detail(self) -> str:
         """Event outcome detail without file pair information"""
+        detail = self._detail_info[0]
         out = ""
-        if self._detail_info[0]["event-selite"].lower() != "null":
-            out = "{}\n\n".format(self._detail_info[0]["event-selite"])
+        if detail["event-selite"].lower() != "null":
+            out = f"{detail['event-selite']}\n\n"
 
         if self.event_outcome != "success":
             return f"{out}Event failed."
@@ -570,35 +571,33 @@ class PremisEventMusicArchive(PremisEvent):
         if self.event_type == EVENT_DIGEST:
             # The same algorithm exists in all elements of details
             out = (
-                "{}Checksum calculated with algorithm {} "
-                "resulted the following checksums:"
-                "".format(out, self._detail_info[0]["tiiviste-tyyppi"])
+                f"{out}Checksum calculated with algorithm "
+                f"{detail['tiiviste-tyyppi']} resulted the following "
+                "checksums:"
             )
             for info in self._detail_info:
                 checksum_time = datetime.datetime.strptime(
                     info["tiiviste-aika"], self.time_parse_format
                 ).strftime(self.time_output_format)
-                out = "{}\n{}: {} (timestamp: {})".format(
-                    out, info["objekti-nimi"], info["tiiviste"], checksum_time
+                out = (
+                    f"{out}\n{info['objekti-nimi']}: {info['tiiviste']} "
+                    f"(timestamp: {checksum_time})"
                 )
             return out
 
         if self.event_type == EVENT_CHANGE:
             # There's only one element in details
             return (
-                "{}Filename changed.\nOld filename: {}\n"
-                "New filename: {}\n"
-                "".format(
-                    out,
-                    self._detail_info[0]["pon-korvattu-nimi"],
-                    self._detail_info[0]["objekti-nimi"],
-                )
+                f"{out}Filename changed.\n"
+                f"Old filename: {detail['pon-korvattu-nimi']}\n"
+                f"New filename: {detail['objekti-nimi']}\n"
             )
 
         if self.event_type == EVENT_CREATION:
             # There's only one element in details
-            return "{}Submission information package created as: {}".format(
-                out, self._detail_info[0]["sip-tunniste"]
+            return (
+                f"{out}Submission information package created as: "
+                f"{detail['sip-tunniste']}"
             )
 
         if self.event_type == EVENT_MODIFICATION:
